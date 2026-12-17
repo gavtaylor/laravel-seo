@@ -176,3 +176,51 @@ it('does not treat custom elements as layout headers or footers', function () {
         ->and($hasher->hash('<footer-links>A</footer-links>'))
         ->not->toBe($hasher->hash('<footer-links>B</footer-links>'));
 });
+
+it('ignores the re-signed query string and edge host on facebook and instagram image links', function () {
+    $hasher = new ContentHasher;
+
+    $a = '<img src="https://scontent-man2-1.xx.fbcdn.net/v/t39.30808-6/123_n.jpg?stp=dst-jpg&amp;_nc_gid=aaa&amp;oh=00_aaa&amp;oe=6A1B2C3D"><img src="https://scontent-lhr8-1.cdninstagram.com/v/t51/456_n.jpg?oh=00_aaa&amp;oe=6A1B2C3D">';
+    $b = '<img src="https://scontent-man4-1.xx.fbcdn.net/v/t39.30808-6/123_n.jpg?stp=dst-jpg&amp;_nc_gid=bbb&amp;oh=00_bbb&amp;oe=6B000000"><img src="https://scontent-lhr6-2.cdninstagram.com/v/t51/456_n.jpg?oh=00_bbb&amp;oe=6B000000">';
+
+    expect($hasher->hash($a))->toBe($hasher->hash($b));
+});
+
+it('ignores a cdn image link inside a css url()', function () {
+    $hasher = new ContentHasher;
+
+    $a = '<div style="background-image: url(&#039;https://scontent-man2-1.xx.fbcdn.net/v/123_n.jpg?oh=aaa&#039;)"></div>';
+    $b = '<div style="background-image: url(&#039;https://scontent-man4-1.xx.fbcdn.net/v/123_n.jpg?oh=bbb&#039;)"></div>';
+
+    expect($hasher->hash($a))->toBe($hasher->hash($b));
+});
+
+it('still notices a different facebook photo', function () {
+    $hasher = new ContentHasher;
+
+    expect($hasher->hash('<img src="https://scontent-man2-1.xx.fbcdn.net/v/123_n.jpg?oh=aaa">'))
+        ->not->toBe($hasher->hash('<img src="https://scontent-man2-1.xx.fbcdn.net/v/999_n.jpg?oh=aaa">'));
+});
+
+it('ignores a reissued facebook pfbid post id', function () {
+    $hasher = new ContentHasher;
+
+    $a = '<a href="https://www.facebook.com/example/posts/pfbid02FL6yW6u7URbjcpPt3NSem">View on Facebook</a>';
+    $b = '<a href="https://www.facebook.com/example/posts/pfbid0Zx9Qw8Er7Ty6Ui5Op4As3Df">View on Facebook</a>';
+
+    expect($hasher->hash($a))->toBe($hasher->hash($b));
+});
+
+it('still notices a link to a different facebook page', function () {
+    $hasher = new ContentHasher;
+
+    expect($hasher->hash('<a href="https://www.facebook.com/one/posts/pfbid0aaa">x</a>'))
+        ->not->toBe($hasher->hash('<a href="https://www.facebook.com/two/posts/pfbid0aaa">x</a>'));
+});
+
+it('leaves non-pfbid facebook links alone', function () {
+    $hasher = new ContentHasher;
+
+    expect($hasher->hash('<a href="https://www.facebook.com/example/posts/123">x</a>'))
+        ->not->toBe($hasher->hash('<a href="https://www.facebook.com/example/posts/456">x</a>'));
+});

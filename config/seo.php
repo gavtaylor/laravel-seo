@@ -147,7 +147,9 @@ return [
         | for markup that changes between requests without the page really
         | changing (a random banner, a timestamp). CSRF tokens, nonces,
         | inline <svg> blocks and CSS/JS cache-busting versions (a ?v= or ?id=
-        | query string, Vite's hashed build filenames) are always ignored.
+        | query string, Vite's hashed build filenames) are always ignored, as
+        | are the signature and CDN host of Facebook and Instagram image links
+        | and the pfbid id in a Facebook post link.
         |
         */
 

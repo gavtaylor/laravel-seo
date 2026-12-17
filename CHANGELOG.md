@@ -1,6 +1,12 @@
 # Release Notes
 
-## [Unreleased](https://github.com/gavtaylor/laravel-seo/compare/v0.3.0...main)
+## [Unreleased](https://github.com/gavtaylor/laravel-seo/compare/v0.4.0...main)
+
+## [v0.4.0](https://github.com/gavtaylor/laravel-seo/compare/v0.3.0...v0.4.0) - 2026-12-17
+
+### Changed
+
+- The content hash counts Facebook and Instagram image links (`*.fbcdn.net`, `*.cdninstagram.com`) by their path only and ignores the `pfbid` id in Facebook post links. Each fetch of the same photo can come back re-signed and from another CDN host, and Facebook can reissue a post's `pfbid`, so pages showing Facebook content were resubmitted with no real change. Pages with those links are resubmitted once on the first run after upgrading.
 
 ## [v0.3.0](https://github.com/gavtaylor/laravel-seo/compare/v0.2.0...v0.3.0) - 2026-11-16
 

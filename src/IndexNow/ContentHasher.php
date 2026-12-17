@@ -8,8 +8,10 @@ namespace GavTaylor\Seo\IndexNow;
  * Hashes a page's rendered HTML after removing the parts that change on
  * every request (CSRF tokens, nonces), that are purely decorative (inline
  * SVG, which sites often rotate at random), or that change on every asset
- * build without the content changing (CSS/JS cache-busting versions), so an
- * unchanged page always hashes the same and is never resubmitted. The site's
+ * build without the content changing (CSS/JS cache-busting versions), or
+ * that a third party re-signs or reissues on every fetch (Facebook and
+ * Instagram image links, Facebook post ids), so an unchanged page always
+ * hashes the same and is never resubmitted. The site's
  * shared layout chrome is left out too, unless `seo.indexnow.ignore_layout`
  * is turned off. Extra regular expressions to strip can be listed in
  * `seo.indexnow.hash_ignore`.
@@ -29,6 +31,14 @@ final class ContentHasher
         // Vite adds to built filenames (/build/assets/app-BHt8xL2a.css).
         $html = (string) preg_replace('/(\.(?:css|js|mjs))\?[^"\'\s>]*/i', '$1', $html);
         $html = (string) preg_replace('#(/build/assets/[^"\'\s>?]+?)-[A-Za-z0-9_-]{8}(\.(?:css|js|mjs))#i', '$1$2', $html);
+
+        // Facebook and Instagram serve images from a signed CDN link whose
+        // query string is re-signed, and whose edge host can change, on
+        // every fetch of the same photo. Keep only the path, so a different
+        // photo still counts. A Facebook post's pfbid id is scrambled and
+        // can be reissued for the same post, so drop the id itself.
+        $html = (string) preg_replace('#https?://[a-z0-9.-]+\.(fbcdn\.net|cdninstagram\.com)(/[^"\'\s?<>)]*)(?:\?[^"\'\s<>)]*)?#i', '$1$2', $html);
+        $html = (string) preg_replace('#(facebook\.com/[^"\'\s<>]*?pfbid)[0-9A-Za-z]+#i', '$1', $html);
 
         if (config('seo.indexnow.ignore_layout', true) === true) {
             $html = $this->stripLayout($html);
