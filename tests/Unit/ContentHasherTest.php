@@ -224,3 +224,41 @@ it('leaves non-pfbid facebook links alone', function () {
     expect($hasher->hash('<a href="https://www.facebook.com/example/posts/123">x</a>'))
         ->not->toBe($hasher->hash('<a href="https://www.facebook.com/example/posts/456">x</a>'));
 });
+
+it('removes an element marked data-indexnow-ignore with everything inside it', function () {
+    $hasher = new ContentHasher;
+
+    $a = '<p>Hello <span data-indexnow-ignore>12 <span>likes</span> today</span> there</p>';
+    $b = '<p>Hello <span class="x" data-indexnow-ignore="">340 <span>likes</span> <span>now</span></span> there</p>';
+
+    expect($hasher->hash($a))->toBe($hasher->hash('<p>Hello  there</p>'))
+        ->and($hasher->hash($b))->toBe($hasher->hash('<p>Hello  there</p>'));
+});
+
+it('removes several marked elements, nested and of different tags', function () {
+    $hasher = new ContentHasher;
+
+    $html = '<div data-indexnow-ignore><div><div>a</div></div>b</div><p>Keep</p><img src="/x.png" data-indexnow-ignore><span data-indexnow-ignore/><em data-indexnow-ignore>c</em>';
+
+    expect($hasher->hash($html))->toBe($hasher->hash('<p>Keep</p>'));
+});
+
+it('does not treat similar attribute names as the ignore marker', function () {
+    $hasher = new ContentHasher;
+
+    expect($hasher->hash('<span data-indexnow-ignored>1</span>'))
+        ->not->toBe($hasher->hash('<span data-indexnow-ignored>2</span>'));
+});
+
+it('drops only the opening tag of a marked element that is never closed', function () {
+    $hasher = new ContentHasher;
+
+    expect($hasher->hash('<p>One <span data-indexnow-ignore>two</p>'))->toBe($hasher->hash('<p>One two</p>'));
+});
+
+it('still counts content outside a marked element', function () {
+    $hasher = new ContentHasher;
+
+    expect($hasher->hash('<span data-indexnow-ignore>1</span><p>One</p>'))
+        ->not->toBe($hasher->hash('<span data-indexnow-ignore>1</span><p>Two</p>'));
+});

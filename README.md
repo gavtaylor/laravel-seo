@@ -112,7 +112,13 @@ If `gavtaylor/laravel-sitemap` is installed, its route scan is used, so there is
 
 CSRF tokens, nonces and inline `<svg>` blocks are ignored when hashing, so a randomly rotated decorative graphic does not count as a change. So are cache-busting versions on stylesheets and scripts (a `?v=` or `?id=` query string on a `.css` or `.js` URL, and the hash Vite adds to built filenames), so rebuilding assets does not resubmit every page. Facebook and Instagram image links (`*.fbcdn.net`, `*.cdninstagram.com`) count by their path only, since the query string is re-signed and the CDN host can change on every fetch of the same photo, and the scrambled `pfbid…` id in a Facebook post link is ignored, since Facebook can reissue it for the same post. A different photo, or a link to a different page, still counts.
 
-List regular expressions for anything else that varies between requests (a timestamp, a random banner) in `seo.indexnow.hash_ignore`.
+To leave out markup that drifts without the page really changing (a like or comment count, a "N people going" line), mark the element in your template and it is dropped with everything inside it:
+
+```blade
+<span data-indexnow-ignore>{{ $post->likes_count }} likes</span>
+```
+
+For anything you can't mark (a timestamp in third-party markup, say), list regular expressions in `seo.indexnow.hash_ignore`.
 
 The site's shared layout chrome is ignored too, so a change to the site-wide nav, footer or analytics tags does not resubmit every page. That means `<header>` and `<footer>` elements that are not inside `<main>` or an `<article>`, and every `<script>` except `<script type="application/ld+json">` structured data, are left out of the hash. A header inside the page's `<main>` or an `<article>` (typically a post's title and date) still counts, as does everything else in `<head>`, such as the title and meta description. Custom elements such as `<header-nav>` are not treated as headers.
 
