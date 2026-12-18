@@ -2,6 +2,11 @@
 
 ## [Unreleased](https://github.com/gavtaylor/laravel-seo/compare/v0.4.0...main)
 
+### Changed
+
+- With `seo.indexnow.ignore_layout` on (the default), `<head>` only counts towards the content hash through the tags search engines read: `<title>`, `<meta name="description|robots|googlebot|bingbot">`, Open Graph and Twitter card meta tags, `<link rel="canonical|alternate|prev|next">` and JSON-LD. Everything else in `<head>` (inline `<style>`, stylesheets, preloads, favicons, `viewport`, `theme-color`, `<meta charset>` and any new kind of layout tag) is left out, so a layout-only `<head>` edit no longer resubmits every page. With `ignore_layout` off, hashing is unchanged.
+- **Upgrading changes every page's stored hash once.** To avoid resubmitting every page, re-baseline: for each URL, where the page's hash under the old rules matches `indexnow_urls`, store its hash under the new rules instead (see the README).
+
 ## [v0.4.0](https://github.com/gavtaylor/laravel-seo/compare/v0.3.0...v0.4.0) - 2026-12-17
 
 ### Added

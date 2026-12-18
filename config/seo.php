@@ -166,9 +166,13 @@ return [
         | the nav, footer or analytics tags does not resubmit every page. On by
         | default. These are ignored: <header> and <footer> elements that are not
         | inside <main> or an <article> (an article's own header, with its
-        | title and date, still counts), and every <script> except JSON-LD
-        | structured data. Everything else in <head>, such as the title and
-        | meta description, still counts.
+        | title and date, still counts), every <script> except JSON-LD
+        | structured data, and every tag in <head> that search engines don't
+        | read. In <head> only these count: <title>, the description, robots,
+        | googlebot and bingbot meta tags, Open Graph and Twitter card meta
+        | tags, canonical, alternate (hreflang), prev and next links, and
+        | JSON-LD. Inline <style>, stylesheets, preloads, favicons, viewport
+        | and any other layout tag are left out.
         |
         | Turn it off (INDEXNOW_IGNORE_LAYOUT=false) if your layout puts page
         | content, such as a hero with the page's <h1>, in a <header> outside

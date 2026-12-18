@@ -14,8 +14,9 @@ namespace GavTaylor\Seo\IndexNow;
  * hashes the same and is never resubmitted. Any element marked
  * `data-indexnow-ignore` is left out with everything inside it. The site's
  * shared layout chrome is left out too, unless `seo.indexnow.ignore_layout`
- * is turned off. Extra regular expressions to strip can be listed in
- * `seo.indexnow.hash_ignore`.
+ * is turned off: the site-wide header and footer, scripts other than JSON-LD,
+ * and every tag in <head> that search engines don't read. Extra regular
+ * expressions to strip can be listed in `seo.indexnow.hash_ignore`.
  */
 final class ContentHasher
 {
@@ -27,6 +28,29 @@ final class ContentHasher
     private const array VOID_ELEMENTS = [
         'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr',
     ];
+
+    /**
+     * `<meta name>` values in <head> that search engines read.
+     *
+     * @var list<string>
+     */
+    private const array HEAD_META_NAMES = ['description', 'robots', 'googlebot', 'bingbot'];
+
+    /**
+     * Prefixes of Open Graph and Twitter card `<meta property>` or
+     * `<meta name>` values, which link previews and search engines read.
+     *
+     * @var list<string>
+     */
+    private const array HEAD_META_PREFIXES = ['og:', 'article:', 'twitter:'];
+
+    /**
+     * `<link rel>` values in <head> that search engines read. `alternate`
+     * covers hreflang links and feeds.
+     *
+     * @var list<string>
+     */
+    private const array HEAD_LINK_RELS = ['canonical', 'alternate', 'prev', 'next'];
 
     public function hash(string $html): string
     {
@@ -107,14 +131,22 @@ final class ContentHasher
     }
 
     /**
-     * Remove the layout's site-wide <header> and <footer> and every <script>
-     * except JSON-LD structured data, so a nav, footer or analytics change
-     * does not count as every page changing. A <header> or <footer> inside
-     * <main> or an <article> (a post's title and date) is content, so those
-     * blocks are set aside first and put back afterwards.
+     * Remove the layout's site-wide <header> and <footer>, every <script>
+     * except JSON-LD structured data, and every tag in <head> that search
+     * engines don't read, so a nav, footer, analytics, stylesheet or favicon
+     * change does not count as every page changing. A <header> or <footer>
+     * inside <main> or an <article> (a post's title and date) is content, so
+     * those blocks are set aside first and put back afterwards.
      */
     private function stripLayout(string $html): string
     {
+        $html = (string) preg_replace_callback(
+            '/(<head(?=[\s>])[^>]*>)(.*?)(<\/head>)/is',
+            fn (array $match): string => $match[1].$this->searchEngineHeadTags($match[2]).$match[3],
+            $html,
+            1,
+        );
+
         $html = (string) preg_replace('/<script\b(?![^>]*application\/ld\+json)[^>]*>.*?<\/script>/is', '', $html);
 
         /** @var list<string> $kept */
@@ -137,5 +169,81 @@ final class ContentHasher
             fn (array $match): string => $kept[(int) $match[1]],
             $html,
         );
+    }
+
+    /**
+     * Keep only the tags in <head> that search engines read, in their
+     * original order: the <title>, the description and robots meta tags,
+     * Open Graph and Twitter card meta tags, canonical, alternate (hreflang)
+     * and pagination links, and JSON-LD structured data. This is an
+     * allowlist, so a stylesheet, preload, favicon, viewport, inline <style>
+     * or any new kind of layout tag never counts as every page changing.
+     */
+    private function searchEngineHeadTags(string $head): string
+    {
+        preg_match_all(
+            '/<title(?=[\s>])[^>]*>.*?<\/title>|<script(?=[\s>])[^>]*>.*?<\/script>|<(?:meta|link)(?=[\s\/>])[^>]*>/is',
+            $head,
+            $matches,
+        );
+
+        $kept = array_filter($matches[0], function (string $tag): bool {
+            $name = strtolower((string) preg_replace('/^<([a-z]+).*$/is', '$1', $tag));
+            $opening = (string) preg_replace('/^(<[^>]*>).*$/s', '$1', $tag);
+
+            return match ($name) {
+                'title' => true,
+                'script' => str_contains(strtolower($this->attribute($opening, 'type')), 'application/ld+json'),
+                'meta' => $this->isSearchEngineMeta($opening),
+                'link' => $this->isSearchEngineLink($opening),
+                default => false,
+            };
+        });
+
+        return implode(' ', $kept);
+    }
+
+    private function isSearchEngineMeta(string $tag): bool
+    {
+        foreach (['name', 'property'] as $attribute) {
+            $value = strtolower($this->attribute($tag, $attribute));
+
+            if (in_array($value, self::HEAD_META_NAMES, true)) {
+                return true;
+            }
+
+            foreach (self::HEAD_META_PREFIXES as $prefix) {
+                if (str_starts_with($value, $prefix)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * An "alternate stylesheet" link is a stylesheet, not an alternate page.
+     */
+    private function isSearchEngineLink(string $tag): bool
+    {
+        $rels = preg_split('/\s+/', strtolower($this->attribute($tag, 'rel')), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return array_intersect($rels, self::HEAD_LINK_RELS) !== [] && ! in_array('stylesheet', $rels, true);
+    }
+
+    /**
+     * The value of an attribute on an opening tag, quoted or not, or an
+     * empty string when the tag doesn't have it.
+     */
+    private function attribute(string $tag, string $name): string
+    {
+        $pattern = '/\s'.preg_quote($name, '/').'\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))/i';
+
+        if (preg_match($pattern, $tag, $match, PREG_UNMATCHED_AS_NULL) !== 1) {
+            return '';
+        }
+
+        return trim($match[1] ?? $match[2] ?? $match[3] ?? '');
     }
 }

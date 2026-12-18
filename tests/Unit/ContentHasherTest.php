@@ -151,6 +151,105 @@ it('still counts content changes when ignore_layout is on', function (array $cha
     expect($hasher->hash(layoutPage($change)))->not->toBe($hasher->hash(layoutPage()));
 })->with('content changes');
 
+/**
+ * A <head> shaped like a typical layout's, with the parts a test wants to
+ * vary passed in.
+ */
+function headPage(array $parts = []): string
+{
+    $parts += [
+        'title' => 'About us',
+        'description' => 'Who we are',
+        'canonical' => 'https://example.com/about',
+        'og_image' => 'https://example.com/images/about.jpg',
+        'json_ld' => '{"@type":"Organization","name":"Example"}',
+        'style' => 'body{font-family:Nunito}',
+        'preload' => '',
+        'favicon' => '/favicon.ico',
+        'extra' => '',
+    ];
+
+    return <<<HTML
+        <!doctype html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>{$parts['title']}</title>
+            <meta name="description" content="{$parts['description']}">
+            <link rel="canonical" href="{$parts['canonical']}">
+            <meta property="og:image" content="{$parts['og_image']}">
+            <link rel="icon" href="{$parts['favicon']}">
+            <link rel="stylesheet" href="/build/assets/app-BHt8xL2a.css">
+            {$parts['preload']}
+            <style>{$parts['style']}</style>
+            {$parts['extra']}
+            <script type="application/ld+json">{$parts['json_ld']}</script>
+        </head>
+        <body><main><p>We are a community group.</p></main></body>
+        </html>
+        HTML;
+}
+
+/**
+ * <head> edits search engines don't read, which should not count once
+ * seo.indexnow.ignore_layout is on.
+ */
+dataset('head layout changes', [
+    'inline style' => [['style' => 'body{font-family:Inter}']],
+    'removed inline style' => [['style' => '']],
+    'new preload' => [['preload' => '<link rel="preload" href="/fonts/nunito.woff2" as="font" type="font/woff2" crossorigin>']],
+    'favicon' => [['favicon' => '/favicon.svg']],
+    'other layout tags' => [['extra' => '<meta name="theme-color" content="#fff"><link rel="manifest" href="/site.webmanifest"><link rel="apple-touch-icon" href="/apple.png"><link rel="preconnect" href="https://fonts.bunny.net"><link rel="modulepreload" href="/build/assets/app.js"><link rel="alternate stylesheet" href="/contrast.css"><meta name="generator" content="Laravel">']],
+]);
+
+it('ignores head tags search engines do not read when ignore_layout is on', function (array $change) {
+    config()->set('seo.indexnow.ignore_layout', true);
+    $hasher = new ContentHasher;
+
+    expect($hasher->hash(headPage($change)))->toBe($hasher->hash(headPage()));
+})->with('head layout changes');
+
+it('counts head layout changes when ignore_layout is off', function (array $change) {
+    config()->set('seo.indexnow.ignore_layout', false);
+    $hasher = new ContentHasher;
+
+    expect($hasher->hash(headPage($change)))->not->toBe($hasher->hash(headPage()));
+})->with('head layout changes');
+
+/**
+ * <head> edits search engines read, which must still count.
+ */
+dataset('head seo changes', [
+    'title' => [['title' => 'About the association']],
+    'description' => [['description' => 'Who we are and what we do']],
+    'canonical' => [['canonical' => 'https://example.com/about-us']],
+    'og:image' => [['og_image' => 'https://example.com/images/about-2.jpg']],
+    'json-ld' => [['json_ld' => '{"@type":"Organization","name":"Renamed"}']],
+    'robots' => [['extra' => '<meta name="robots" content="noindex">']],
+    'googlebot' => [['extra' => '<meta name="googlebot" content="nosnippet">']],
+    'bingbot' => [['extra' => "<meta name='bingbot' content='noarchive'>"]],
+    'hreflang alternate' => [['extra' => '<link rel="alternate" hreflang="cy" href="https://example.com/cy/about">']],
+    'pagination' => [['extra' => '<link rel=next href=/about?page=2><link rel="prev" href="/about">']],
+    'twitter card' => [['extra' => '<meta name="twitter:card" content="summary_large_image">']],
+    'open graph title' => [['extra' => '<meta property="og:title" content="About">']],
+]);
+
+it('still counts head tags search engines read when ignore_layout is on', function (array $change) {
+    config()->set('seo.indexnow.ignore_layout', true);
+    $hasher = new ContentHasher;
+
+    expect($hasher->hash(headPage($change)))->not->toBe($hasher->hash(headPage()));
+})->with('head seo changes');
+
+it('does not mistake a header element for the head', function () {
+    config()->set('seo.indexnow.ignore_layout', true);
+    $hasher = new ContentHasher;
+
+    expect($hasher->hash('<main><article><header><style>a{}</style><h1>One</h1></header></article></main>'))
+        ->not->toBe($hasher->hash('<main><article><header><style>a{}</style><h1>Two</h1></header></article></main>'));
+});
+
 it('keeps a header inside main that is not in an article', function () {
     config()->set('seo.indexnow.ignore_layout', true);
     $hasher = new ContentHasher;

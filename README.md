@@ -120,7 +120,17 @@ To leave out markup that drifts without the page really changing (a like or comm
 
 For anything you can't mark (a timestamp in third-party markup, say), list regular expressions in `seo.indexnow.hash_ignore`.
 
-The site's shared layout chrome is ignored too, so a change to the site-wide nav, footer or analytics tags does not resubmit every page. That means `<header>` and `<footer>` elements that are not inside `<main>` or an `<article>`, and every `<script>` except `<script type="application/ld+json">` structured data, are left out of the hash. A header inside the page's `<main>` or an `<article>` (typically a post's title and date) still counts, as does everything else in `<head>`, such as the title and meta description. Custom elements such as `<header-nav>` are not treated as headers.
+The site's shared layout chrome is ignored too, so a change to the site-wide nav, footer or analytics tags does not resubmit every page. That means `<header>` and `<footer>` elements that are not inside `<main>` or an `<article>`, and every `<script>` except `<script type="application/ld+json">` structured data, are left out of the hash. A header inside the page's `<main>` or an `<article>` (typically a post's title and date) still counts. Custom elements such as `<header-nav>` are not treated as headers.
+
+In `<head>`, only the tags search engines read count:
+
+- `<title>`
+- `<meta name="description">`, `robots`, `googlebot` and `bingbot`
+- Open Graph and Twitter card meta tags (`og:*`, `article:*`, `twitter:*`, as `property` or `name`)
+- `<link rel="canonical">`, `alternate` (hreflang and feeds), `prev` and `next`
+- `<script type="application/ld+json">` structured data
+
+Everything else in `<head>` is left out: inline `<style>` blocks, stylesheets, preloads, preconnects, favicons, the web manifest, `<meta charset>`, `viewport`, `theme-color` and so on. This is an allowlist, so adding a new kind of tag to the layout's `<head>` never resubmits every page.
 
 If your layout puts page content in a `<header>` outside `<main>` (a hero with the page's `<h1>`, say), turn this off so changes to it still count:
 
@@ -129,6 +139,10 @@ INDEXNOW_IGNORE_LAYOUT=false
 ```
 
 Switching it either way changes how every page is hashed, so the next run resubmits every page once.
+
+#### Upgrading without resubmitting every page
+
+A release that changes the hashing rules changes every page's hash once, even though no page really changed. Rather than letting the next run resubmit everything, you can re-baseline: for each URL, hash the live page under both the old and new rules, and where the old-rules hash matches the one stored in `indexnow_urls`, store the new-rules hash in its place. Pages that really changed since the last run keep their old hash and are submitted as usual.
 
 Pages are fetched over HTTP from their public URL, so the command works even when run as a user that cannot write to `storage/` (for example a locked-down deploy user). Redirecting and non-200 pages are skipped. Use `seo.indexnow.exclude` to skip URL patterns.
 
