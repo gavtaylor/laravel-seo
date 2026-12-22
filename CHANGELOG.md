@@ -1,6 +1,17 @@
 # Release Notes
 
-## [Unreleased](https://github.com/gavtaylor/laravel-seo/compare/v0.5.0...main)
+## [Unreleased](https://github.com/gavtaylor/laravel-seo/compare/v0.6.0...main)
+
+## [v0.6.0](https://github.com/gavtaylor/laravel-seo/compare/v0.5.0...v0.6.0) - 2026-12-22
+
+### Added
+
+- `<x-seo::analytics />` hides the private parts of an address before Google is sent it, both for the page itself and for the page the visitor came from. Parameters of password reset, email verification and signed routes become `[hidden]` (`seo.analytics.mask_routes`), and query parameters such as `token` and `email` are removed (`seo.analytics.mask_query`). An address with nothing private in it is sent as before.
+- A pattern in `seo.analytics.exclude_routes` starting with `!` is an exception to the others.
+
+### Changed
+
+- On a page opened from a signed link, only the page view is recorded, because Google's form tracking could report the signed address in full.
 
 ## [v0.5.0](https://github.com/gavtaylor/laravel-seo/compare/v0.4.0...v0.5.0) - 2026-12-18
 
