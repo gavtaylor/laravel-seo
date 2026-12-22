@@ -34,7 +34,7 @@ Put the component in your layout's `<head>`:
 <x-seo::analytics />
 ```
 
-- The Google script only loads in **production** by default, and never on routes matching `seo.analytics.exclude_routes` (default `admin.*`). Set `GOOGLE_ANALYTICS_ENABLED=true` or `false` to override the environment check.
+- The Google script only loads in **production** by default, and never on routes matching `seo.analytics.exclude_routes` (default `admin.*`). Start a pattern with `!` for an exception: `['members.*', '!members.invite.*']`. Set `GOOGLE_ANALYTICS_ENABLED=true` or `false` to override the environment check.
 - `gtag()` is always defined as a harmless queue, so inline handlers like `onclick="gtag('event', ...)"` never throw when tracking is off.
 - With no measurement ID the component outputs only that stub.
 
@@ -47,6 +47,16 @@ Analytics loads for statistics only, and each visitor's browser has the last wor
 - **Opt-out.** A visitor who turns analytics off with the switch below gets `analytics-opt-out` = `1` in localStorage (key: `seo.analytics.opt_out_key`), and the Google script is never requested for them. The check runs in the browser, so it works on cached pages.
 
 The script is added from an inline script after those checks, rather than with a static `<script src>` tag.
+
+### Private parts of an address
+
+Google is sent each page's full address and the address of the page before it, so a password reset link would be passed on as a working link. The page is still counted, with the private parts taken out of both addresses in the browser:
+
+- **Route parameters** on routes matching `seo.analytics.mask_routes` (default `password.*` and `verification.*`), and on every route using the `signed` middleware, become `[hidden]`: `/reset-password/abc123?email=...` is reported as `/reset-password/[hidden]`.
+- **Query parameters** named in `seo.analytics.mask_query` (default `token`, `email`, `signature`, `expires`, `invite`, `code`, `state` and `session_id`) are removed on any page, as is any parameter whose value contains an `@`.
+- **On a page opened from a signed link** (one with a `signature` in its address, such as an unsubscribe page) the visit is counted, then Analytics is switched off for the rest of that page. A form there usually posts back to the signed address, and Google's form tracking would report that address in full.
+
+A list in your app's own `config/seo.php` replaces the default list, so repeat the defaults when you add to one.
 
 ### The opt-out switch
 

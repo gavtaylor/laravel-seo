@@ -21,6 +21,15 @@ return [
     |
     | enabled:        null = production only. true/false to force.
     | exclude_routes: Route name patterns that are never tracked (Str::is).
+    |                 Start a pattern with "!" to keep tracking routes that
+    |                 another pattern would exclude.
+    | mask_routes:    Route name patterns that are tracked with their route
+    |                 parameters hidden, so /reset-password/abc123 is reported
+    |                 as /reset-password/[hidden]. Routes using the "signed"
+    |                 middleware are always masked.
+    | mask_query:     Query parameters removed from the address on any page.
+    |                 One whose value looks like an email address always is.
+    |                 Both also apply to the page the visitor came from.
     | opt_out_key:    localStorage key holding '1' once a visitor opts out.
     | global_privacy_control: Treat a GPC signal as an opt-out.
     | gtag_config:    Parameters passed to gtag('config'). The defaults keep
@@ -34,6 +43,8 @@ return [
         'measurement_id' => env('GOOGLE_ANALYTICS_MEASUREMENT_ID'),
         'enabled' => env('GOOGLE_ANALYTICS_ENABLED'),
         'exclude_routes' => ['admin.*'],
+        'mask_routes' => ['password.*', 'verification.*'],
+        'mask_query' => ['token', 'email', 'signature', 'expires', 'invite', 'code', 'state', 'session_id'],
         'opt_out_key' => 'analytics-opt-out',
         'global_privacy_control' => true,
         'gtag_config' => [

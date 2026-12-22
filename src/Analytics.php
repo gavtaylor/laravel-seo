@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace GavTaylor\Seo;
 
 use Illuminate\Foundation\Vite;
+use Illuminate\Routing\Middleware\ValidateSignature;
+use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Route as Router;
 use Illuminate\Support\Str;
 
 /**
@@ -35,7 +38,81 @@ final class Analytics
 
         $route = request()->route()?->getName();
 
-        return $route === null || ! Str::is((array) config('seo.analytics.exclude_routes', []), $route);
+        if ($route === null) {
+            return true;
+        }
+
+        $patterns = array_filter((array) config('seo.analytics.exclude_routes', []), is_string(...));
+        $exceptions = array_filter($patterns, fn (string $pattern): bool => str_starts_with($pattern, '!'));
+
+        return ! Str::is(array_diff($patterns, $exceptions), $route)
+            || Str::is(array_map(fn (string $pattern): string => substr($pattern, 1), $exceptions), $route);
+    }
+
+    /**
+     * Whether to record that the page was opened and nothing after that. A
+     * form on a page opened from a signed link usually posts back to the
+     * signed address, and Google's form tracking would report that address in
+     * full, where the masking below can't reach it.
+     */
+    public function pageViewOnly(): bool
+    {
+        return request()->query('signature') !== null;
+    }
+
+    /**
+     * Paths of the routes whose parameters are kept from Google, with
+     * "[hidden]" standing for each segment that holds one. The browser matches
+     * the page's own address and the one it came from against these.
+     *
+     * @return list<string>
+     */
+    public function maskedPaths(): array
+    {
+        $patterns = (array) config('seo.analytics.mask_routes', []);
+        $paths = [];
+
+        foreach (Router::getRoutes()->getRoutes() as $route) {
+            if (! str_contains($route->uri(), '{') || ! in_array('GET', $route->methods(), true)) {
+                continue;
+            }
+
+            $name = $route->getName();
+
+            if (! $this->isSigned($route) && ($name === null || ! Str::is($patterns, $name))) {
+                continue;
+            }
+
+            $segments = array_map(
+                fn (string $segment): string => str_contains($segment, '{') ? '[hidden]' : $segment,
+                explode('/', trim($route->uri(), '/')),
+            );
+
+            $paths[] = request()->getBaseUrl().'/'.implode('/', $segments);
+        }
+
+        return array_values(array_unique($paths));
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function maskedQuery(): array
+    {
+        $names = array_filter((array) config('seo.analytics.mask_query', []), is_string(...));
+
+        return array_values(array_map(strtolower(...), $names));
+    }
+
+    private function isSigned(Route $route): bool
+    {
+        foreach ((array) $route->getAction('middleware') as $middleware) {
+            if (is_string($middleware) && in_array(Str::before($middleware, ':'), ['signed', ValidateSignature::class], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function optOutKey(): string

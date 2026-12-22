@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use GavTaylor\Seo\Analytics;
+use Illuminate\Routing\Middleware\ValidateSignature;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Vite;
@@ -20,7 +22,7 @@ it('loads the gtag script and config when enabled', function () {
     expect(renderAnalytics())
         ->toContain("'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent(id)")
         ->toContain('var id = "G-TEST123";')
-        ->toContain("gtag('config', id, ");
+        ->toContain("gtag('config', id, config);");
 });
 
 it('keeps analytics to statistics only by default', function () {
@@ -31,11 +33,11 @@ it('keeps analytics to statistics only by default', function () {
 it('passes the configured gtag config through', function () {
     config()->set('seo.analytics.gtag_config', ['allow_google_signals' => true]);
 
-    expect(renderAnalytics())->toContain("gtag('config', id, {\"allow_google_signals\":true});");
+    expect(renderAnalytics())->toContain('var config = {"allow_google_signals":true};');
 
     config()->set('seo.analytics.gtag_config', []);
 
-    expect(renderAnalytics())->toContain("gtag('config', id, {});");
+    expect(renderAnalytics())->toContain('var config = {};');
 });
 
 it('skips loading when the visitor has opted out or sends Global Privacy Control', function () {
@@ -86,6 +88,69 @@ it('does not track excluded routes', function () {
     Route::get('/admin/thing', fn () => Blade::render('<x-seo::analytics />'))->name('admin.thing');
 
     $this->get('/admin/thing')->assertOk()->assertDontSee('googletagmanager', false)->assertSee('function gtag()', false);
+});
+
+it('records only the page view on a page opened from a signed link', function () {
+    Route::get('/unsubscribe', fn () => Blade::render('<x-seo::analytics />'))->name('unsubscribe');
+
+    $this->get('/unsubscribe?signature=abc')
+        ->assertOk()
+        ->assertSee('googletagmanager', false)
+        ->assertSee('config.send_page_view = false;', false)
+        ->assertSee("event_callback: function () { window['ga-disable-' + id] = true; }", false)
+        ->assertSee('window.gtag = function () {};', false)
+        ->assertDontSee('abc');
+    $this->get('/unsubscribe')->assertOk()->assertSee('googletagmanager', false)->assertDontSee('send_page_view', false);
+});
+
+it('lets a pattern starting with ! make an exception to the excluded routes', function () {
+    config()->set('seo.analytics.exclude_routes', ['members.*', '!members.invite.*']);
+    Route::get('/members', fn () => Blade::render('<x-seo::analytics />'))->name('members.dashboard');
+    Route::get('/invite', fn () => Blade::render('<x-seo::analytics />'))->name('members.invite.show');
+    Route::get('/about', fn () => Blade::render('<x-seo::analytics />'))->name('about');
+
+    $this->get('/members')->assertDontSee('googletagmanager', false);
+    $this->get('/invite')->assertSee('googletagmanager', false);
+    $this->get('/about')->assertSee('googletagmanager', false);
+});
+
+it('tracks the login and password reset pages, with their parameters hidden', function () {
+    Route::get('/login', fn () => Blade::render('<x-seo::analytics />'))->name('login');
+    Route::get('/reset-password/{token}', fn () => Blade::render('<x-seo::analytics />'))->name('password.reset');
+
+    $this->get('/login')->assertSee('googletagmanager', false);
+    $this->get('/reset-password/secret-token?email=a@example.com')
+        ->assertSee('googletagmanager', false)
+        ->assertSee('"/reset-password/[hidden]"', false)
+        ->assertDontSee('secret-token')
+        ->assertDontSee('a@example.com');
+});
+
+it('masks routes by name pattern and every signed route, and no others', function () {
+    Route::get('/email/verify/{id}/{hash}', fn () => '')->name('verification.verify');
+    Route::get('/opt-out/{user}', fn () => '')->middleware('signed:relative');
+    Route::get('/files/{name}.pdf', fn () => '')->middleware(ValidateSignature::class);
+    Route::middleware('signed')->group(fn () => Route::get('/invite/{user}', fn () => '')->name('invite'));
+    Route::get('/news/{slug}', fn () => '')->name('news.show');
+    Route::get('/forgot-password', fn () => '')->name('password.request');
+    Route::post('/invite/{user}/accept', fn () => '')->middleware('signed');
+
+    expect(app(Analytics::class)->maskedPaths())->toEqualCanonicalizing([
+        '/email/verify/[hidden]/[hidden]',
+        '/opt-out/[hidden]',
+        '/files/[hidden]',
+        '/invite/[hidden]',
+    ]);
+
+    config()->set('seo.analytics.mask_routes', ['news.*']);
+
+    expect(app(Analytics::class)->maskedPaths())->toContain('/news/[hidden]')->not->toContain('/email/verify/[hidden]/[hidden]');
+});
+
+it('passes the hidden query parameters to the script in lower case', function () {
+    config()->set('seo.analytics.mask_query', ['Token', 'ref']);
+
+    expect(renderAnalytics())->toContain('var hiddenQuery = ["token","ref"];');
 });
 
 it('tracks other named routes', function () {
