@@ -2,6 +2,10 @@
 
 ## [Unreleased](https://github.com/gavtaylor/laravel-seo/compare/v0.6.1...main)
 
+### Fixed
+
+- `<x-seo::analytics />` no longer prints the addresses it hides as whole paths such as `/reset-password/[hidden]`. Search engines followed them from the script and reported them as pages they couldn't open. What Analytics is sent hasn't changed.
+
 ## [v0.6.1](https://github.com/gavtaylor/laravel-seo/compare/v0.6.0...v0.6.1) - 2026-12-28
 
 ### Added

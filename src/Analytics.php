@@ -95,6 +95,18 @@ final class Analytics
     }
 
     /**
+     * The masked paths split at each slash, for printing in the page. Search
+     * engines follow text in a script that looks like a path, so a whole
+     * "/reset-password/[hidden]" would be crawled and reported as an error.
+     *
+     * @return list<list<string>>
+     */
+    public function maskedPathSegments(): array
+    {
+        return array_map(fn (string $path): array => explode('/', $path), $this->maskedPaths());
+    }
+
+    /**
      * @return list<string>
      */
     public function maskedQuery(): array

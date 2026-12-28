@@ -121,7 +121,7 @@ it('tracks the login and password reset pages, with their parameters hidden', fu
     $this->get('/login')->assertSee('googletagmanager', false);
     $this->get('/reset-password/secret-token?email=a@example.com')
         ->assertSee('googletagmanager', false)
-        ->assertSee('"/reset-password/[hidden]"', false)
+        ->assertSee('var hiddenPaths = [["","reset-password","[hidden]"]];', false)
         ->assertDontSee('secret-token')
         ->assertDontSee('a@example.com');
 });
@@ -145,6 +145,18 @@ it('masks routes by name pattern and every signed route, and no others', functio
     config()->set('seo.analytics.mask_routes', ['news.*']);
 
     expect(app(Analytics::class)->maskedPaths())->toContain('/news/[hidden]')->not->toContain('/email/verify/[hidden]/[hidden]');
+});
+
+it('never prints a masked path whole, so search engines do not crawl it', function () {
+    Route::get('/email/verify/{id}/{hash}', fn () => '')->name('verification.verify');
+    Route::get('/invite/{user}/decline', fn () => '')->middleware('signed');
+
+    expect(renderAnalytics())
+        ->toContain('["","email","verify","[hidden]","[hidden]"]')
+        ->toContain('["","invite","[hidden]","decline"]')
+        ->not->toContain('/[hidden]')
+        ->not->toContain('/invite')
+        ->not->toContain('email/verify');
 });
 
 it('passes the hidden query parameters to the script in lower case', function () {

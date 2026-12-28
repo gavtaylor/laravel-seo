@@ -10,7 +10,7 @@
             var optedOut = {!! $analytics->honoursGlobalPrivacyControl() ? 'navigator.globalPrivacyControl === true' : 'false' !!};
             try { optedOut = optedOut || window.localStorage.getItem({!! $analytics->js($analytics->optOutKey()) !!}) === '1'; } catch (e) {}
             if (optedOut) { window['ga-disable-' + id] = true; return; }
-            var hiddenPaths = {!! $analytics->js($analytics->maskedPaths()) !!};
+            var hiddenPaths = {!! $analytics->js($analytics->maskedPathSegments()) !!};
             var hiddenQuery = {!! $analytics->js($analytics->maskedQuery()) !!};
             // The address without its private parts, or null when it has none.
             function masked(address) {
@@ -18,10 +18,9 @@
                 var changed = false;
                 if (url.origin !== window.location.origin) { return null; }
                 var path = url.pathname.replace(/\/+$/, '').split('/');
-                Array.prototype.some.call(hiddenPaths, function (hidden) {
-                    var parts = hidden.split('/');
+                Array.prototype.some.call(hiddenPaths, function (parts) {
                     var matches = parts.length === path.length && parts.every(function (part, i) { return part === '[hidden]' || part === path[i]; });
-                    if (matches) { url.pathname = hidden; changed = true; }
+                    if (matches) { url.pathname = parts.join('/'); changed = true; }
                     return matches;
                 });
                 Array.from(url.searchParams.keys()).forEach(function (name) {
