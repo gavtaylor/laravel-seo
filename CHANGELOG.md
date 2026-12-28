@@ -1,6 +1,8 @@
 # Release Notes
 
-## [Unreleased](https://github.com/gavtaylor/laravel-seo/compare/v0.6.0...main)
+## [Unreleased](https://github.com/gavtaylor/laravel-seo/compare/v0.6.1...main)
+
+## [v0.6.1](https://github.com/gavtaylor/laravel-seo/compare/v0.6.0...v0.6.1) - 2026-12-28
 
 ### Added
 
