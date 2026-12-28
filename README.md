@@ -1,9 +1,10 @@
 # Laravel SEO
 
-One package for a Laravel site's SEO plumbing. Each feature switches on only when its tracking code or key is configured, so a site uses just the parts it has set up.
+One package for a Laravel site's SEO plumbing. Each feature is off until you switch it on, so a site uses just the parts it has set up.
 
 | Feature | Switched on by |
 |---|---|
+| [Page tags](#page-tags) | Adding `<x-seo::meta />` to your layout |
 | [Google Analytics](#google-analytics) | `GOOGLE_ANALYTICS_MEASUREMENT_ID` |
 | [IndexNow](#indexnow) | `INDEXNOW_KEY` |
 
@@ -21,6 +22,47 @@ The package auto-registers. Publish the config if you want to edit it directly:
 ```bash
 php artisan vendor:publish --tag=seo-config
 ```
+
+## Page tags
+
+`<x-seo::meta />` prints a page's description, canonical link, Open Graph tags and X card, which search engines and link previews read. Put it in your layout's `<head>`, passing on whatever the page set:
+
+```blade
+<title>{{ $metaTitle ?? 'Example' }}</title>
+<x-seo::meta :title="$metaTitle ?? null" :description="$metaDesc ?? null" />
+```
+
+It doesn't print the `<title>`, so you keep control of where that goes. Set the site's defaults in `config/seo.php`; anything you leave out of the file keeps the package's own value:
+
+```php
+'meta' => [
+    'site_name' => 'Example',
+    'title' => 'Example',
+    'description' => 'What the site is about.',
+    'author' => 'Sam Example',
+    'image' => ['path' => 'og-image.png', 'width' => 1200, 'height' => 630, 'alt' => 'The Example logo'],
+],
+```
+
+| Attribute | What it does |
+|---|---|
+| `title`, `description` | Replace the site's defaults for this page. |
+| `canonical` | The address to index instead of this page's own, which is used without its query string. |
+| `image` | A path under `public/` or a full URL. Add `image-width`, `image-height` and `image-alt` to describe it: the default image's size and alt text are never used for another image. |
+| `published-at` | A date object or an ISO 8601 string. Marks the page as an article, with the date and author. |
+| `author` | Names someone other than the default author. Only printed with `published-at`. |
+
+If the site uses IndexNow, these tags count towards each page's hash, so changing a default resubmits every page once.
+
+### Structured data
+
+`<x-seo::json-ld>` prints a schema.org array as JSON-LD, escaped so that text in it can't close the script tag. It prints nothing for `null` or an empty array:
+
+```blade
+<x-seo::json-ld :data="$structuredData ?? null" />
+```
+
+Build the array in PHP rather than in the template, because Blade reads `@context` as a directive. The browser doesn't run it, so it needs no Content-Security-Policy nonce.
 
 ## Google Analytics
 

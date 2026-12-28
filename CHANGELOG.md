@@ -2,6 +2,11 @@
 
 ## [Unreleased](https://github.com/gavtaylor/laravel-seo/compare/v0.6.0...main)
 
+### Added
+
+- `<x-seo::meta />` prints a page's description, canonical link, Open Graph tags and X card, with the site's defaults in the new `seo.meta` settings. A page with a `published-at` date is marked as an article with its author. Nothing changes until you add it to a layout.
+- `<x-seo::json-ld />` prints a schema.org array as JSON-LD that can't close its own script tag.
+
 ## [v0.6.0](https://github.com/gavtaylor/laravel-seo/compare/v0.5.0...v0.6.0) - 2026-12-22
 
 ### Added

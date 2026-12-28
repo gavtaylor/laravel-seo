@@ -1,13 +1,15 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
     "name": "gavtaylor/laravel-seo",
-    "description": "One place for a Laravel site's SEO plumbing: Google Analytics and IndexNow, each switched on only when its tracking code or key is configured.",
+    "description": "One place for a Laravel site's SEO plumbing: page tags for search engines and link previews, structured data, Google Analytics and IndexNow.",
     "keywords": [
         "laravel",
         "gavtaylor",
         "laravel-seo",
         "indexnow",
         "google-analytics",
+        "open-graph",
+        "json-ld",
         "seo"
     ],
     "homepage": "https://github.com/gavtaylor/laravel-seo",

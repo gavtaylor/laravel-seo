@@ -55,6 +55,38 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Page tags
+    |--------------------------------------------------------------------------
+    |
+    | Printed by <x-seo::meta /> in your layout's <head>. These are the site's
+    | defaults: a page passes its own title, description or image to the
+    | component. A tag with no value here or on the page is left out.
+    |
+    | site_name:   null = app.name.
+    | title:       Shared when a page passes none. null = site_name.
+    | author:      Named on pages with a published date.
+    | image:       The picture shown when a page is shared, as a path under
+    |              public/ or a full URL. 1200 by 630 pixels suits most sites
+    |              that show previews. The size and alt text describe this
+    |              image only, so they are left out when a page passes its own.
+    |
+    */
+
+    'meta' => [
+        'site_name' => null,
+        'title' => null,
+        'description' => null,
+        'author' => null,
+        'image' => [
+            'path' => null,
+            'width' => null,
+            'height' => null,
+            'alt' => null,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | IndexNow
     |--------------------------------------------------------------------------
     |
